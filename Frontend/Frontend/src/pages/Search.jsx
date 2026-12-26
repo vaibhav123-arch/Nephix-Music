@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 
 import {
@@ -8,10 +9,10 @@ import {
 } from "../api/search.api";
 
 import { searchYouTube } from "../api/youtube.api";
-
 import { addYouTubeRecentlyPlayed } from "../api/history.api";
-
 import { usePlayer } from "../context/usePlayer";
+
+import scene3 from "../assets/videos/5af9009a71.mp4";
 
 const Search = () => {
   const [query, setQuery] = useState("");
@@ -22,102 +23,234 @@ const Search = () => {
   const [artists, setArtists] = useState([]);
   const [youtubeSongs, setYoutubeSongs] = useState([]);
 
-  // Suggestions
-  const [suggestions, setSuggestions] = useState({
-    songs: [],
-    albums: [],
-    artists: [],
-  });
-
+  const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-  const { play, playYouTube } = usePlayer();
+  const [nextPageToken, setNextPageToken] = useState(null);
 
-  // Get suggestions while typing
+  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+
+  const [error, setError] = useState("");
+  const [moreError, setMoreError] = useState("");
+
+const { play, playYouTube } = usePlayer();
+
+  // LIVE SEARCH SUGGESTIONS
   useEffect(() => {
-    if (!query.trim()) {
-      setSuggestions({
-        songs: [],
-        albums: [],
-        artists: [],
-      });
+    const searchTerm = query.trim();
 
+    if (!searchTerm) {
+      setSuggestions([]);
       setShowSuggestions(false);
+      setSuggestionsLoading(false);
       return;
     }
 
+    let cancelled = false;
+
     const timer = setTimeout(async () => {
       try {
-        const response = await searchSuggestions(query);
+        setSuggestionsLoading(true);
 
-        const data = response.data.data;
+        const response = await searchSuggestions(searchTerm);
 
-        setSuggestions({
-          songs: data.songs || [],
-          albums: data.albums || [],
-          artists: data.artists || [],
-        });
+        if (cancelled) return;
 
+        const data = response?.data?.data;
+
+        const songs = Array.isArray(data?.songs)
+          ? data.songs
+          : [];
+
+        setSuggestions(songs);
         setShowSuggestions(true);
       } catch (error) {
+        if (cancelled) return;
+
         console.error("Suggestions failed:", error);
+
+        setSuggestions([]);
+        setShowSuggestions(false);
+      } finally {
+        if (!cancelled) {
+          setSuggestionsLoading(false);
+        }
       }
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [query]);
 
-  const handleSearch = async (e) => {
-    e.preventDefault();
+  // MAIN SEARCH
+  const performSearch = async (searchTerm) => {
+    const term = searchTerm.trim();
 
-    if (!query.trim()) return;
+    if (!term) return;
 
     setShowSuggestions(false);
-    setSearchQuery(query);
+    setQuery(term);
+    setSearchQuery(term);
+
+    setLoading(true);
+    setError("");
+    setMoreError("");
+
+    setNextPageToken(null);
+
+    setSongs([]);
+    setAlbums([]);
+    setArtists([]);
+    setYoutubeSongs([]);
 
     try {
-      const [musicResponse, youtubeResponse] =
-        await Promise.all([
-          searchSongs(query),
-          searchYouTube(query),
-        ]);
+      const [
+        musicResponse,
+        albumsResponse,
+        artistsResponse,
+        youtubeResponse,
+      ] = await Promise.all([
+        searchSongs(term),
+        searchAlbums(term),
+        searchArtists(term),
+        searchYouTube(term),
+      ]);
 
-      const data = musicResponse.data.data;
+      const musicData = musicResponse?.data?.data;
+      const albumData = albumsResponse?.data?.data;
+      const artistData = artistsResponse?.data?.data;
+      const youtubeData = youtubeResponse?.data?.data;
 
-      setSongs(data.songs || []);
-      setAlbums(data.albums || []);
-      setArtists(data.artists || []);
+      setSongs(
+        Array.isArray(musicData?.results)
+          ? musicData.results
+          : []
+      );
+
+      setAlbums(
+        Array.isArray(albumData?.albums)
+          ? albumData.albums
+          : []
+      );
+
+      setArtists(
+        Array.isArray(artistData?.artists)
+          ? artistData.artists
+          : []
+      );
 
       setYoutubeSongs(
-        youtubeResponse.data.data.songs || []
+        Array.isArray(youtubeData?.songs)
+          ? youtubeData.songs
+          : []
       );
+
+      setNextPageToken(youtubeData?.nextPageToken || null);
     } catch (error) {
       console.error("Search failed:", error);
+
+      setError("Something went wrong. Please try again.");
+
+      setSongs([]);
+      setAlbums([]);
+      setArtists([]);
+      setYoutubeSongs([]);
+      setNextPageToken(null);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const playYouTubeSong = async (song) => {
+  // HANDLE SEARCH FORM
+  const handleSearch = (e) => {
+    e.preventDefault();
+    performSearch(query);
+  };
+
+  // LOAD MORE YOUTUBE RESULTS
+  const loadMoreYouTube = async () => {
+    if (!nextPageToken || loadingMore) return;
+
+    setLoadingMore(true);
+    setMoreError("");
+
     try {
-      playYouTube(song);
-
-      await addYouTubeRecentlyPlayed(song);
-    } catch (error) {
-      console.error(
-        "Failed to save YouTube recently played:",
-        error
+      const response = await searchYouTube(
+        searchQuery,
+        nextPageToken
       );
+
+      const data = response?.data?.data;
+
+      const newSongs = Array.isArray(data?.songs)
+        ? data.songs
+        : [];
+
+      setYoutubeSongs((previousSongs) => {
+        const existingIds = new Set(
+          previousSongs.map((song) => song.videoId)
+        );
+
+        const uniqueSongs = newSongs.filter(
+          (song) => !existingIds.has(song.videoId)
+        );
+
+        return [...previousSongs, ...uniqueSongs];
+      });
+
+      setNextPageToken(data?.nextPageToken || null);
+    } catch (error) {
+      console.error("Load more failed:", error);
+
+      setMoreError(
+        "Couldn't load more songs. Please try again."
+      );
+    } finally {
+      setLoadingMore(false);
     }
   };
 
-  const selectSuggestion = (text) => {
-    setQuery(text);
+  // PLAY YOUTUBE SONG
+const playYouTubeSong = async (song) => {
+  try {
+    playYouTube(song, youtubeSongs);
+    await addYouTubeRecentlyPlayed(song);
+  } catch (error) {
+    console.error("Failed to save recently played:", error);
+  }
+};
+
+  // SELECT SUGGESTION AND SEARCH
+  const selectSuggestion = (title) => {
+    setQuery(title);
     setShowSuggestions(false);
+    setSuggestions([]);
+    performSearch(title);
   };
 
-  const hasSuggestions =
-    suggestions.songs.length > 0 ||
-    suggestions.albums.length > 0 ||
-    suggestions.artists.length > 0;
+  // CLEAR SEARCH
+  const clearSearch = () => {
+    setQuery("");
+    setSearchQuery("");
+
+    setSuggestions([]);
+    setShowSuggestions(false);
+
+    setSongs([]);
+    setAlbums([]);
+    setArtists([]);
+    setYoutubeSongs([]);
+
+    setNextPageToken(null);
+    setError("");
+    setMoreError("");
+  };
+
+  const hasSuggestions = suggestions.length > 0;
 
   const hasResults =
     songs.length > 0 ||
@@ -126,316 +259,333 @@ const Search = () => {
     youtubeSongs.length > 0;
 
   return (
-    <div
-      style={{
-        marginLeft: "240px",
-        padding: "30px",
-      }}
-    >
-      {/* Search form */}
-      <form
-        onSubmit={handleSearch}
-        style={{
-          display: "flex",
-          gap: "10px",
-          marginBottom: "30px",
-        }}
+    <div className="cinematic-search-page">
+      {/* BACKGROUND VIDEO */}
+      <video
+        className="cinematic-search-video"
+        autoPlay
+        muted
+        loop
+        playsInline
       >
-        <div
-          style={{
-            position: "relative",
-            width: "300px",
-          }}
-        >
-          <input
-            type="text"
-            placeholder="Search songs, albums, artists..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onFocus={() => {
-              if (hasSuggestions) {
-                setShowSuggestions(true);
-              }
-            }}
-            style={{
-              padding: "12px",
-              width: "100%",
-              boxSizing: "border-box",
-              borderRadius: "6px",
-              border: "1px solid #ccc",
-            }}
-          />
+        <source src={scene3} type="video/mp4" />
+      </video>
 
-          {/* Suggestions dropdown */}
-          {showSuggestions && hasSuggestions && (
-            <div
-              style={{
-                position: "absolute",
-                top: "50px",
-                left: 0,
-                right: 0,
-                background: "#fff",
-                border: "1px solid #ddd",
-                borderRadius: "6px",
-                boxShadow:
-                  "0 4px 12px rgba(0,0,0,0.15)",
-                zIndex: 2000,
-                overflow: "hidden",
-              }}
+      <div className="cinematic-search-overlay"></div>
+
+      <div className="cinematic-search-content">
+        {/* HERO */}
+        <section className="search-hero">
+          <div className="search-eyebrow">
+            <span className="search-eyebrow-line"></span>
+            THE SOUND OF DISCOVERY
+          </div>
+
+          <h1>
+            FIND YOUR
+            <span> FREQUENCY.</span>
+          </h1>
+
+          <p className="search-hero-description">
+            Every sound has a story.
+            Find the one that speaks to you.
+          </p>
+
+          <div className="search-floating-words">
+            <span>DISCOVER</span>
+            <span>FEEL</span>
+            <span>LISTEN</span>
+            <span>REPEAT</span>
+          </div>
+
+          {/* SEARCH FORM */}
+          <form
+            className="cinematic-search-form"
+            onSubmit={handleSearch}
+          >
+            <div className="cinematic-search-input-wrapper">
+              <span className="search-icon">⌕</span>
+
+              <input
+                type="text"
+                placeholder="Search songs, albums, artists..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onFocus={() => {
+                  if (query.trim()) {
+                    setShowSuggestions(true);
+                  }
+                }}
+                autoComplete="off"
+              />
+
+              {query && (
+                <button
+                  type="button"
+                  className="search-clear-button"
+                  onClick={clearSearch}
+                >
+                  ×
+                </button>
+              )}
+
+              {/* LIVE SUGGESTIONS DROPDOWN */}
+              {showSuggestions && query.trim() && (
+                <div className="cinematic-suggestions">
+                  {suggestionsLoading ? (
+                    <div className="cinematic-suggestion-item">
+                      <div>
+                        <strong>Searching...</strong>
+                        <span>Finding your next sound</span>
+                      </div>
+                    </div>
+                  ) : hasSuggestions ? (
+                    suggestions.map((song) => (
+                      <button
+                        type="button"
+                        key={song.videoId}
+                        className="cinematic-suggestion-item"
+                        onClick={() =>
+                          selectSuggestion(song.title)
+                        }
+                      >
+                        <div>
+                          <strong>{song.title}</strong>
+                          <span>{song.channel}</span>
+                        </div>
+                      </button>
+                    ))
+                  ) : (
+                    <div className="cinematic-suggestion-item">
+                      <div>
+                        <strong>No suggestions found</strong>
+                        <span>Try another search</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              className="cinematic-search-button"
+              disabled={loading}
             >
-              {/* Songs suggestions */}
-              {suggestions.songs.map((song) => (
-                <div
-                  key={song._id}
-                  onClick={() =>
-                    selectSuggestion(song.title)
-                  }
-                  style={{
-                    padding: "10px 12px",
-                    cursor: "pointer",
-                    borderBottom:
-                      "1px solid #eee",
-                  }}
-                >
-                  <strong>{song.title}</strong>
+              {loading ? "SEARCHING..." : "SEARCH"}
+              <span>↗</span>
+            </button>
+          </form>
 
-                  <div
-                    style={{
-                      fontSize: "12px",
-                      color: "#888",
-                    }}
-                  >
-                    Song
-                  </div>
-                </div>
-              ))}
+          <div className="search-hero-footer">
+            <span>YOUR MUSIC. YOUR WORLD.</span>
+            <span>NEPHIX MUSIC / SEARCH</span>
+          </div>
+        </section>
 
-              {/* Artists suggestions */}
-              {suggestions.artists.map((artist) => (
-                <div
-                  key={artist._id}
-                  onClick={() =>
-                    selectSuggestion(artist.name)
-                  }
-                  style={{
-                    padding: "10px 12px",
-                    cursor: "pointer",
-                    borderBottom:
-                      "1px solid #eee",
-                  }}
-                >
-                  <strong>{artist.name}</strong>
+        {/* SEARCH RESULTS */}
+        <section className="cinematic-search-results">
+          {searchQuery && (
+            <div className="search-results-heading">
+              <div>
+                <span className="search-section-label">
+                  SEARCH RESULTS
+                </span>
 
-                  <div
-                    style={{
-                      fontSize: "12px",
-                      color: "#888",
-                    }}
-                  >
-                    Artist
-                  </div>
-                </div>
-              ))}
+                <h2>
+                  Discovering <span>"{searchQuery}"</span>
+                </h2>
+              </div>
 
-              {/* Albums suggestions */}
-              {suggestions.albums.map((album) => (
-                <div
-                  key={album._id}
-                  onClick={() =>
-                    selectSuggestion(album.title)
-                  }
-                  style={{
-                    padding: "10px 12px",
-                    cursor: "pointer",
-                  }}
-                >
-                  <strong>{album.title}</strong>
-
-                  <div
-                    style={{
-                      fontSize: "12px",
-                      color: "#888",
-                    }}
-                  >
-                    Album
-                  </div>
-                </div>
-              ))}
+              {hasResults && (
+                <span className="search-results-count">
+                  {songs.length +
+                    albums.length +
+                    artists.length +
+                    youtubeSongs.length}{" "}
+                  RESULTS
+                </span>
+              )}
             </div>
           )}
-        </div>
 
-        <button
-          type="submit"
-          style={{
-            padding: "12px 20px",
-            borderRadius: "6px",
-            border: "none",
-            cursor: "pointer",
-          }}
-        >
-          Search
-        </button>
-      </form>
+          {loading && (
+            <div className="cinematic-search-loading">
+              <div className="search-loader"></div>
+              <p>SEARCHING THE FREQUENCIES...</p>
+            </div>
+          )}
 
-      {/* Search query */}
-      {searchQuery && hasResults && (
-        <h2 style={{ marginBottom: "25px" }}>
-          {searchQuery}
-        </h2>
-      )}
+          {error && (
+            <p className="cinematic-search-error">{error}</p>
+          )}
 
-      {/* Songs */}
-      {songs.length > 0 && (
-        <div style={{ marginBottom: "40px" }}>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "repeat(auto-fill, minmax(180px, 1fr))",
-              gap: "20px",
-            }}
-          >
-            {songs.map((song) => (
-              <div key={song._id}>
-                <img
-                  src={song.coverImage}
-                  alt={song.title}
-                  style={{
-                    width: "100%",
-                    height: "180px",
-                    objectFit: "cover",
-                    borderRadius: "8px",
-                  }}
-                />
+          {/* LOCAL SONGS */}
+          {songs.length > 0 && (
+            <div className="search-result-section">
+              <h3>YOUR MUSIC LIBRARY</h3>
 
-                <h3>{song.title}</h3>
+              <div className="cinematic-search-grid">
+                {songs.map((song) => (
+                  <div
+                    key={song._id}
+                    className="cinematic-search-card"
+                  >
+                    <div className="search-card-image">
+                      <img
+                        src={song.coverImage}
+                        alt={song.title}
+                      />
 
-                <button
-                  onClick={() => play(song._id)}
-                >
-                  ▶ Play
-                </button>
+                      <button
+                        onClick={() => play(song._id)}
+                        className="search-card-play"
+                      >
+                        ▶
+                      </button>
+                    </div>
+
+                    <h4>{song.title}</h4>
+                    <p>YOUR LIBRARY</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+            </div>
+          )}
 
-      {/* Albums */}
-      {albums.length > 0 && (
-        <div style={{ marginBottom: "40px" }}>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "repeat(auto-fill, minmax(180px, 1fr))",
-              gap: "20px",
-            }}
-          >
-            {albums.map((album) => (
-              <div key={album._id}>
-                <img
-                  src={album.coverImage}
-                  alt={album.title}
-                  style={{
-                    width: "100%",
-                    height: "180px",
-                    objectFit: "cover",
-                    borderRadius: "8px",
-                  }}
-                />
+          {/* ALBUMS */}
+          {albums.length > 0 && (
+            <div className="search-result-section">
+              <h3>ALBUMS</h3>
 
-                <h3>{album.title}</h3>
+              <div className="cinematic-search-grid">
+                {albums.map((album) => (
+                  <div
+                    key={album._id}
+                    className="cinematic-search-card"
+                  >
+                    <div className="search-card-image">
+                      <img
+                        src={album.coverImage}
+                        alt={album.title}
+                      />
+                    </div>
+
+                    <h4>{album.title}</h4>
+                    <p>ALBUM</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+            </div>
+          )}
 
-      {/* Artists */}
-      {artists.length > 0 && (
-        <div style={{ marginBottom: "40px" }}>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "repeat(auto-fill, minmax(180px, 1fr))",
-              gap: "20px",
-            }}
-          >
-            {artists.map((artist) => (
-              <div key={artist._id}>
-                <img
-                  src={artist.image}
-                  alt={artist.name}
-                  style={{
-                    width: "100%",
-                    height: "180px",
-                    objectFit: "cover",
-                    borderRadius: "8px",
-                  }}
-                />
+          {/* ARTISTS */}
+          {artists.length > 0 && (
+            <div className="search-result-section">
+              <h3>ARTISTS</h3>
 
-                <h3>{artist.name}</h3>
+              <div className="cinematic-search-grid">
+                {artists.map((artist) => (
+                  <div
+                    key={artist._id}
+                    className="cinematic-search-card"
+                  >
+                    <div className="search-card-image search-artist-image">
+                      <img
+                        src={artist.image}
+                        alt={artist.name}
+                      />
+                    </div>
+
+                    <h4>{artist.name}</h4>
+                    <p>ARTIST</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+            </div>
+          )}
 
-      {/* YouTube */}
-      {youtubeSongs.length > 0 && (
-        <div>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "repeat(auto-fill, minmax(220px, 1fr))",
-              gap: "20px",
-            }}
-          >
-            {youtubeSongs.map((song) => (
-              <div key={song.videoId}>
-                <img
-                  src={song.thumbnail}
-                  alt={song.title}
-                  style={{
-                    width: "100%",
-                    height: "180px",
-                    objectFit: "cover",
-                    borderRadius: "8px",
-                  }}
-                />
+          {/* YOUTUBE SONGS */}
+          {youtubeSongs.length > 0 && (
+            <div className="search-result-section">
+              <h3>FROM THE WORLD OF MUSIC</h3>
 
-                <h3>{song.title}</h3>
+              <div className="cinematic-search-grid">
+                {youtubeSongs.map((song) => (
+                  <div
+                    key={song.videoId}
+                    className="cinematic-search-card"
+                  >
+                    <div className="search-card-image">
+                      <img
+                        src={song.thumbnail}
+                        alt={song.title}
+                      />
 
-                <p
-                  style={{
-                    color: "#888",
-                    fontSize: "14px",
-                  }}
-                >
-                  {song.channel}
+                      <button
+                        onClick={() => playYouTubeSong(song)}
+                        className="search-card-play"
+                      >
+                        ▶
+                      </button>
+                    </div>
+
+                    <h4>{song.title}</h4>
+                    <p>{song.channel}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* LOAD MORE */}
+              {nextPageToken && (
+                <div className="search-load-more-wrapper">
+                  <button
+                    className="cinematic-search-button"
+                    onClick={loadMoreYouTube}
+                    disabled={loadingMore}
+                  >
+                    {loadingMore ? "LOADING..." : "LOAD MORE"}
+                    <span>↗</span>
+                  </button>
+                </div>
+              )}
+
+              {moreError && (
+                <p className="cinematic-search-error">
+                  {moreError}
                 </p>
+              )}
+            </div>
+          )}
 
-                <button
-                  onClick={() =>
-                    playYouTubeSong(song)
-                  }
-                >
-                  ▶ Play
-                </button>
+          {/* EMPTY STATE */}
+          {searchQuery &&
+            !loading &&
+            !error &&
+            !hasResults && (
+              <div className="cinematic-search-empty">
+                <span>∅</span>
+                <h3>NOTHING FOUND.</h3>
+                <p>
+                  Try another search. Your next favourite
+                  sound might be waiting.
+                </p>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+            )}
+        </section>
 
-      {/* No results */}
-      {searchQuery && !hasResults && (
-        <p>No results found.</p>
-      )}
+        {/* BOTTOM ATMOSPHERE */}
+        {!searchQuery && (
+          <section className="search-bottom-message">
+            <span>01 / ENDLESS POSSIBILITIES</span>
+            <p>
+              THE NEXT SOUND YOU LOVE
+              <br />
+              IS JUST A SEARCH AWAY.
+            </p>
+          </section>
+        )}
+      </div>
     </div>
   );
 };

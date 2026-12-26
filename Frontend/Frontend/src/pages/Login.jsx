@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { Music2, Sparkles } from "lucide-react";
 import gsap from "gsap";
+import { AudioLines } from "lucide-react";
+
 import { useAuth } from "../context/AuthContext";
+import SpaceTransition from "../components/SpaceTransition";
+
+import nephixLogo from "../assets/videos/nephix-logo.mp4";
 
 const Login = () => {
   const [error, setError] = useState("");
+  const [isTransitioning, setIsTransitioning] = useState(false);
 
   const { googleLogin } = useAuth();
   const navigate = useNavigate();
@@ -13,12 +18,14 @@ const Login = () => {
   const googleButtonRef = useRef(null);
   const loginCardRef = useRef(null);
   const glowRef = useRef(null);
+  const logoVideoRef = useRef(null);
 
+  const handleTransitionComplete = useCallback(() => {
+    navigate("/", { replace: true });
+  }, [navigate]);
+
+  // Login entrance animation
   useEffect(() => {
-    /* =========================
-       GSAP LOGIN ENTRANCE
-    ========================= */
-
     const ctx = gsap.context(() => {
       const timeline = gsap.timeline();
 
@@ -63,7 +70,6 @@ const Login = () => {
           "-=0.3"
         );
 
-      /* Subtle floating glow */
       gsap.to(glowRef.current, {
         y: -20,
         x: 10,
@@ -77,119 +83,151 @@ const Login = () => {
     return () => ctx.revert();
   }, []);
 
+  // Logo video playback
   useEffect(() => {
-    if (window.google && googleButtonRef.current) {
-      window.google.accounts.id.initialize({
-        client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+    const video = logoVideoRef.current;
 
-        callback: async (response) => {
-          try {
-            await googleLogin(response.credential);
-            navigate("/");
-          } catch {
-            setError("Google login failed");
+    if (!video) return;
 
-            gsap.fromTo(
-              ".login-error",
-              {
-                x: -8,
-              },
-              {
-                x: 8,
-                duration: 0.08,
-                repeat: 5,
-                yoyo: true,
-              }
-            );
-          }
-        },
-      });
+    video.play().catch((err) => {
+      console.warn("Logo video autoplay failed:", err);
+    });
+  }, []);
 
-      window.google.accounts.id.renderButton(
-        googleButtonRef.current,
-        {
-          theme: "outline",
-          size: "large",
-          width: 300,
+  // Google authentication
+  useEffect(() => {
+    if (!window.google || !googleButtonRef.current) return;
+
+    window.google.accounts.id.initialize({
+      client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+
+      callback: async (response) => {
+        try {
+          setError("");
+
+          await googleLogin(response.credential);
+
+          // Start the cinematic transition after successful login
+          setIsTransitioning(true);
+        } catch (err) {
+          console.error("Google login error:", err);
+          setError("Google login failed. Please try again.");
+
+          gsap.fromTo(
+            ".login-error",
+            { x: -8 },
+            {
+              x: 8,
+              duration: 0.08,
+              repeat: 5,
+              yoyo: true,
+            }
+          );
         }
-      );
-    }
-  }, [googleLogin, navigate]);
+      },
+    });
+
+    window.google.accounts.id.renderButton(
+      googleButtonRef.current,
+      {
+        theme: "outline",
+        size: "large",
+        width: 300,
+      }
+    );
+  }, [googleLogin]);
 
   return (
     <main className="login-screen">
 
-      {/* Ambient background */}
-      <div
-        ref={glowRef}
-        className="login-glow"
-      />
+      {!isTransitioning && (
+        <>
+          {/* Ambient background */}
+          <div ref={glowRef} className="login-glow" />
 
-      <div className="login-orb login-orb-one" />
-      <div className="login-orb login-orb-two" />
+          <div className="login-orb login-orb-one" />
+          <div className="login-orb login-orb-two" />
 
-      {/* Login card */}
-      <section
-        ref={loginCardRef}
-        className="login-card"
-      >
+          {/* Login card */}
+          <section ref={loginCardRef} className="login-card">
 
-        {/* Brand */}
-        <div className="login-brand">
+            {/* Brand */}
+            <div className="login-brand">
+              <div className="login-video-container">
+                <video
+                  ref={logoVideoRef}
+                  src={nephixLogo}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="auto"
+                  className="login-logo-video"
+                />
+              </div>
 
-          <div className="login-logo">
-            <Music2 size={25} />
-          </div>
+              <p className="login-brand-name">
+                NEPHIX MUSIC
+              </p>
 
-          <p className="login-brand-name">
-            Sangeet Sabha
+              <div className="login-line" />
+            </div>
+
+            {/* Login content */}
+            <div className="login-content">
+
+              <div className="login-icon">
+                <AudioLines
+                  size={50}
+                  strokeWidth={1.5}
+                  color="#1A1A1A"
+                />
+              </div>
+
+              <p className="login-kicker">
+                YOUR UNIVERSE OF SOUND
+              </p>
+
+              <h1>
+                Beyond music. Into another universe.
+              </h1>
+
+              <p className="login-description">
+                Explore timeless melodies, discover extraordinary
+                sounds, and lose yourself in a universe where
+                every rhythm tells a story.
+              </p>
+
+              {error && (
+                <p className="error login-error">
+                  {error}
+                </p>
+              )}
+
+              <div
+                ref={googleButtonRef}
+                className="google-login"
+              />
+
+              <p className="login-footer-text">
+                ONE UNIVERSE. INFINITE SOUNDS.
+              </p>
+
+            </div>
+          </section>
+
+          <p className="login-bottom">
+            A universe where every rhythm tells a story.
           </p>
+        </>
+      )}
 
-          <div className="login-line" />
-
-        </div>
-
-        {/* Content */}
-        <div className="login-content">
-
-          <div className="login-icon">
-            <Sparkles size={18} />
-          </div>
-
-          <p className="login-kicker">
-            ENTER THE MEHFIL
-          </p>
-
-          <h1>
-            Welcome back.
-          </h1>
-
-          <p className="login-description">
-            Return to your listening room and
-            continue your journey through timeless music.
-          </p>
-
-          {error && (
-            <p className="error login-error">
-              {error}
-            </p>
-          )}
-
-          <div
-            ref={googleButtonRef}
-            className="google-login"
-          />
-
-          <p className="login-footer-text">
-            Your personal mehfil awaits.
-          </p>
-
-        </div>
-      </section>
-
-      <p className="login-bottom">
-        A space for music, tradition &amp; connection
-      </p>
+      {/* Cinematic transition */}
+      {isTransitioning && (
+        <SpaceTransition
+          onComplete={handleTransitionComplete}
+        />
+      )}
 
     </main>
   );

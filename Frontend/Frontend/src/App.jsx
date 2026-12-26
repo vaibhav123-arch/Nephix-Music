@@ -1,5 +1,5 @@
-import Artist from "./pages/Artist";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+
 import Navbar from "./components/Navbar";
 import PlayerBar from "./components/PlayerBar";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -7,27 +7,35 @@ import { useAuth } from "./context/AuthContext";
 import { usePlayer } from "./context/usePlayer";
 
 import Login from "./pages/Login";
-import Album from "./pages/Album";
 import Home from "./pages/Home";
 import AlbumDetail from "./pages/AlbumDetail";
 import ArtistDetail from "./pages/ArtistDetail";
 import Search from "./pages/Search";
 import RecentlyPlayed from "./pages/RecentlyPlayed";
+
 import YouTubePlayer from "./components/YoutubePlayer";
+import Intro from "./components/Intro";
 
 function App() {
   const { user, loading } = useAuth();
   const { youtubeSong } = usePlayer();
+  const location = useLocation();
 
   if (loading) {
     return <p style={{ padding: "2rem" }}>Loading...</p>;
   }
 
+  const showAppLayout =
+    user &&
+    location.pathname !== "/login" &&
+    location.pathname !== "/intro";
+
   return (
     <>
-      {user && <Navbar />}
+      {showAppLayout && <Navbar />}
 
       <Routes>
+        <Route path="/intro" element={<Intro />} />
         <Route path="/login" element={<Login />} />
 
         <Route
@@ -75,13 +83,12 @@ function App() {
           }
         />
 
-        <Route path="/artists/:id" element={<Artist />} />
-        <Route path="/albums/:id" element={<Album />} />
+        <Route path="*" element={<Navigate to="/intro" replace />} />
       </Routes>
 
-      {user && <PlayerBar />}
+      {showAppLayout && <PlayerBar />}
 
-      {user && youtubeSong && (
+      {showAppLayout && youtubeSong && (
         <YouTubePlayer song={youtubeSong} />
       )}
     </>

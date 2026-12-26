@@ -1,13 +1,13 @@
+
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import {
-  Home,
+  Compass,
   Search,
-  Clock3,
-  Music2,
-  
+  History,
+  AudioWaveform,
   LogOut,
-  User,
+  CircleUserRound,
 } from "lucide-react";
 
 const Navbar = () => {
@@ -21,18 +21,16 @@ const Navbar = () => {
 
   return (
     <aside className="sidebar">
-      {/* Logo */}
       <Link to="/" className="sidebar-logo">
-        <Music2 size={24} />
-        <span>Sangeet Sabha</span>
+        <AudioWaveform size={26} />
+        <span>NEPHIX MUSIC</span>
       </Link>
 
-      {/* Explore */}
       <div className="sidebar-section">
-        <p className="sidebar-heading">EXPLORE</p>
+        <p className="sidebar-heading">DISCOVER</p>
 
         <Link to="/" className="sidebar-link">
-          <Home size={19} />
+          <Compass size={19} />
           <span>Explore</span>
         </Link>
 
@@ -40,21 +38,16 @@ const Navbar = () => {
           <Search size={19} />
           <span>Search</span>
         </Link>
-      
 
         <Link to="/recently-played" className="sidebar-link">
-          <Clock3 size={19} />
+          <History size={19} />
           <span>Recently Played</span>
         </Link>
       </div>
 
-      {/* Sangeet */}
-    
-
-      {/* Bottom */}
       <div className="sidebar-bottom">
         <div className="sidebar-user">
-          <User size={18} />
+          <CircleUserRound size={19} />
           <span>{user?.username}</span>
         </div>
 

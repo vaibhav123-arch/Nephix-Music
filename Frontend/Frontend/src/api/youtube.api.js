@@ -1,7 +1,11 @@
+
 import axiosInstance from "./axiosInstance";
 
-export const searchYouTube = (query) => {
+export const searchYouTube = (query, pageToken = null) => {
   return axiosInstance.get("/youtube/search", {
-    params: { query },
+    params: {
+      query,
+      ...(pageToken && { pageToken }),
+    },
   });
 };

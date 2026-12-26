@@ -1,530 +1,309 @@
-import { usePlayer } from "../context/usePlayer";
+
 import { useEffect, useState } from "react";
+import { usePlayer } from "../context/usePlayer";
 
-import { getAllAlbums } from "../api/album.api";
-import { getAllArtists } from "../api/artist.api";
+import video1 from "../assets/videos/215697_small.mp4";
 import { getAllSongs } from "../api/song.api";
-import { getRecentlyPlayed } from "../api/recentlyPlayed.api";
+import { searchYouTube } from "../api/youtube.api";
 
-import AlbumCard from "../components/AlbumCard";
-import ArtistCard from "../components/ArtistCard";
-import YouTubePlayer from "../components/YoutubePlayer";
+import {
+  Play,
+  Sparkles,
+  Headphones,
+  Music2,
+  ArrowDown,
+  AudioWaveform,
+  LoaderCircle,
+} from "lucide-react";
 
-import { Play, Sparkles } from "lucide-react";
-
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-
-gsap.registerPlugin(ScrollTrigger);
+const genres = [
+  "All Frequencies",
+  "Electronic",
+  "Ambient",
+  "Classical",
+  "Hip-Hop",
+  "Rock",
+  "Jazz",
+  "Cinematic",
+];
 
 const Home = () => {
-  const { play } = usePlayer();
+  const { play, playYouTube } = usePlayer();
 
-  const [albums, setAlbums] = useState([]);
-  const [artists, setArtists] = useState([]);
   const [songs, setSongs] = useState([]);
-  const [recentlyPlayed, setRecentlyPlayed] = useState([]);
+  const [activeGenre, setActiveGenre] = useState("All Frequencies");
 
-  const [selectedYouTubeSong, setSelectedYouTubeSong] = useState(null);
+  const [youtubeSongs, setYoutubeSongs] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [nextPageToken, setNextPageToken] = useState(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    getAllAlbums()
-      .then((res) => {
-        setAlbums(res.data.data.albums || []);
-      })
-      .catch((err) => {
-        console.log("ALBUMS ERROR:", err);
-      });
-
-    getAllArtists()
-      .then((res) => {
-        setArtists(res.data.data.artists || []);
-      })
-      .catch((err) => {
-        console.log("ARTISTS ERROR:", err);
-      });
-
     getAllSongs()
       .then((res) => {
         setSongs(res.data.data.songs || []);
       })
-      .catch((err) => {
-        console.log("SONGS ERROR:", err);
-      });
-
-    getRecentlyPlayed()
-      .then((res) => {
-        setRecentlyPlayed(
-          res.data.data.history ||
-            res.data.data.recentlyPlayed ||
-            []
-        );
-      })
-      .catch((err) => {
-        console.log("RECENTLY PLAYED ERROR:", err);
-        setRecentlyPlayed([]);
-      });
+      .catch((err) => console.log("SONGS ERROR:", err));
   }, []);
 
-  useEffect(() => {
-    if (songs.length === 0) return;
+  const scrollToGenres = () => {
+    document
+      .getElementById("music-discovery")
+      ?.scrollIntoView({ behavior: "smooth" });
+  };
 
-    const ctx = gsap.context(() => {
-      gsap.from(".hero-content > *", {
-        opacity: 0,
-        y: 25,
-        filter: "blur(8px)",
-        duration: 0.8,
-        stagger: 0.12,
-        ease: "power3.out",
-      });
+ 
+const handleGenreClick = async (genre) => {
+  setActiveGenre(genre);
+  setLoading(true);
+  setError("");
+  setYoutubeSongs([]);
+  setNextPageToken(null);
 
-      gsap.from(".hero-artwork", {
-        opacity: 0,
-        scale: 0.9,
-        duration: 1,
-        delay: 0.2,
-        ease: "power3.out",
-      });
+  const query =
+    genre === "All Frequencies"
+      ? "popular music mix"
+      : `${genre} music mix`;
 
-      gsap.to(".hero-artwork", {
-        y: -8,
-        rotation: 1,
-        duration: 3,
-        repeat: -1,
-        yoyo: true,
-        ease: "sine.inOut",
-      });
+  try {
+    const res = await searchYouTube(query);
 
-      gsap.utils.toArray(".home-section").forEach((section) => {
-        gsap.from(section, {
-          opacity: 0,
-          y: 40,
-          duration: 0.8,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: section,
-            start: "top 85%",
-            toggleActions: "play none none reverse",
-          },
-        });
-      });
+    setYoutubeSongs(res.data.data.songs || []);
+    setNextPageToken(res.data.data.nextPageToken || null);
+  } catch (err) {
+    setError("Unable to load songs. Please try again.");
+  } finally {
+    setLoading(false);
+  }
+};
 
-      gsap.from(".prahar-card", {
-        opacity: 0,
-        y: 25,
-        scale: 0.96,
-        duration: 0.6,
-        stagger: 0.08,
-        ease: "power2.out",
-        scrollTrigger: {
-          trigger: ".prahar-grid",
-          start: "top 85%",
-          toggleActions: "play none none reverse",
-        },
-      });
 
-      gsap.from(".song-row", {
-        opacity: 0,
-        x: -25,
-        duration: 0.5,
-        stagger: 0.08,
-        ease: "power2.out",
-        scrollTrigger: {
-          trigger: ".song-list",
-          start: "top 85%",
-          toggleActions: "play none none reverse",
-        },
-      });
+const handleNextTracks = async () => {
+  if (!nextPageToken || loading) return;
 
-      gsap.utils
-        .toArray(".prahar-card, .song-row, .grid > *")
-        .forEach((card) => {
-          card.addEventListener("mouseenter", () => {
-            gsap.to(card, {
-              y: -5,
-              duration: 0.25,
-              ease: "power2.out",
-            });
-          });
+  setLoading(true);
+  setError("");
 
-          card.addEventListener("mouseleave", () => {
-            gsap.to(card, {
-              y: 0,
-              duration: 0.25,
-              ease: "power2.out",
-            });
-          });
-        });
-    });
+  const query =
+    activeGenre === "All Frequencies"
+      ? "popular music mix"
+      : `${activeGenre} music mix`;
 
-    return () => ctx.revert();
-  }, [songs]);
+  try {
+    const res = await searchYouTube(query, nextPageToken);
+
+    setYoutubeSongs(res.data.data.songs || []);
+    setNextPageToken(res.data.data.nextPageToken || null);
+  } catch (err) {
+    setError("Unable to load the next songs. Please try again.");
+  } finally {
+    setLoading(false);
+  }
+};
+
+
 
   return (
-    <main className="home-page">
-
-      {/* HERO */}
-      <section className="hero-section">
-
-        <div className="hero-content">
-
-          <p className="hero-label">
-            <Sparkles size={15} />
-            DARBAR RHYTHMS
-          </p>
-
-          <h1>
-            Experience the
-            <span className="gold-text"> Mehfil.</span>
-          </h1>
-
-          <p className="hero-description">
-            Discover timeless Hindustani classical music,
-            masterful artists and unforgettable performances.
-          </p>
-
-          <button
-            className="hero-button"
-            onClick={() => {
-              if (songs.length > 0) {
-                play(songs[0]._id);
-              }
-            }}
-          >
-            <Play size={17} fill="currentColor" />
-            Experience Mehfil
-          </button>
-
-        </div>
-
-        {/* HERO ARTWORK */}
-        <div
-          className="hero-artwork"
-          style={{
-            backgroundImage:
-              "url('https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1000&q=80')",
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-            backgroundRepeat: "no-repeat",
-          }}
-        >
-
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              background:
-                "linear-gradient(to top, rgba(0,0,0,0.85), rgba(0,0,0,0.15))",
-            }}
-          />
-
-          <div className="hero-artwork-overlay">
-
-            <p>FEATURED MEHFIL</p>
-
-            <strong>
-              {songs[0]?.title || "Darbar Rhythms"}
-            </strong>
-
-            <span>
-              {songs[0]?.artist?.name || "Sangeet Sabha"}
-            </span>
-
-          </div>
-
-        </div>
-
-      </section>
-
-      {/* ASHTA PRAHAR */}
-      <section className="home-section">
-
-        <div className="section-heading">
-
-          <div>
-            <p className="section-kicker">
-              THE RHYTHMS OF TIME
-            </p>
-
-            <h2>
-              Ashta Prahar
-            </h2>
-          </div>
-
-          <span className="section-note">
-            Eight periods · Eight moods
-          </span>
-
-        </div>
-
-        <div className="prahar-grid">
-
-          <div className="prahar-card">
-            <span>01</span>
-            <strong>Pratah</strong>
-            <p>4 AM — 7 AM</p>
-          </div>
-
-          <div className="prahar-card">
-            <span>02</span>
-            <strong>Purvahan</strong>
-            <p>7 AM — 10 AM</p>
-          </div>
-
-          <div className="prahar-card">
-            <span>03</span>
-            <strong>Madhyahna</strong>
-            <p>10 AM — 1 PM</p>
-          </div>
-
-          <div className="prahar-card">
-            <span>04</span>
-            <strong>Aparahna</strong>
-            <p>1 PM — 4 PM</p>
-          </div>
-
-          <div className="prahar-card">
-            <span>05</span>
-            <strong>Sayankala</strong>
-            <p>4 PM — 7 PM</p>
-          </div>
-
-          <div className="prahar-card">
-            <span>06</span>
-            <strong>Pradosh</strong>
-            <p>7 PM — 10 PM</p>
-          </div>
-
-          <div className="prahar-card">
-            <span>07</span>
-            <strong>Ratri</strong>
-            <p>10 PM — 1 AM</p>
-          </div>
-
-          <div className="prahar-card">
-            <span>08</span>
-            <strong>Nishitha</strong>
-            <p>1 AM — 4 AM</p>
-          </div>
-
-        </div>
-
-      </section>
-
-      {/* RECENTLY PLAYED */}
-      {recentlyPlayed.length > 0 && (
-
-        <section className="home-section">
-
-          <div className="section-heading">
-
-            <div>
-              <p className="section-kicker">
-                YOUR LISTENING ROOM
-              </p>
-
-              <h2>
-                Recently Experienced Mehfils
-              </h2>
-            </div>
-
-          </div>
-
-          <div className="song-list">
-
-            {recentlyPlayed.map((item, index) => {
-
-              if (item.song) {
-
-                const song = item.song;
-
-                return (
-                  <div
-                    key={item._id}
-                    className="song-row"
-                    onClick={() => play(song._id)}
-                  >
-
-                    <span className="song-number">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-
-                    <img
-                      src={song.coverimage}
-                      alt={song.title}
-                    />
-
-                    <div className="song-info">
-
-                      <strong>
-                        {song.title}
-                      </strong>
-
-                      <span>
-                        {song.artist?.name}
-                      </span>
-
-                    </div>
-
-                    <span className="song-play">
-
-                      <Play
-                        size={17}
-                        fill="currentColor"
-                      />
-
-                    </span>
-
-                  </div>
-                );
-              }
-
-              if (item.youtubeVideoId) {
-
-                const youtubeSong = {
-                  videoId: item.youtubeVideoId,
-                  title: item.youtubeTitle,
-                  channel: item.youtubeChannel,
-                  thumbnail: item.youtubeThumbnail,
-                };
-
-                return (
-                  <div
-                    key={item._id}
-                    className="song-row"
-                    onClick={() =>
-                      setSelectedYouTubeSong(youtubeSong)
-                    }
-                  >
-
-                    <span className="song-number">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-
-                    <img
-                      src={item.youtubeThumbnail}
-                      alt={item.youtubeTitle}
-                    />
-
-                    <div className="song-info">
-
-                      <strong>
-                        {item.youtubeTitle}
-                      </strong>
-
-                      <span>
-                        {item.youtubeChannel}
-                      </span>
-
-                    </div>
-
-                    <span className="song-play">
-
-                      <Play
-                        size={17}
-                        fill="currentColor"
-                      />
-
-                    </span>
-
-                  </div>
-                );
-              }
-
-              return null;
-            })}
-
-          </div>
-
-        </section>
-      )}
-
-      {/* ARTISTS */}
-      {artists.length > 0 && (
-
-        <section className="home-section">
-
-          <div className="section-heading">
-
-            <div>
-
-              <p className="section-kicker">
-                MAESTROS
-              </p>
-
-              <h2>
-                Artists
-              </h2>
-
-            </div>
-
-          </div>
-
-          <div className="grid">
-
-            {artists.map((artist) => (
-
-              <ArtistCard
-                key={artist._id}
-                artist={artist}
-              />
-
-            ))}
-
-          </div>
-
-        </section>
-      )}
-
-      {/* ALBUMS */}
-      {albums.length > 0 && (
-
-        <section className="home-section">
-
-          <div className="section-heading">
-
-            <div>
-
-              <p className="section-kicker">
-                CURATED COLLECTION
-              </p>
-
-              <h2>
-                Master Albums
-              </h2>
-
-            </div>
-
-          </div>
-
-          <div className="grid">
-
-            {albums.map((album) => (
-
-              <AlbumCard
-                key={album._id}
-                album={album}
-              />
-
-            ))}
-
-          </div>
-
-        </section>
-      )}
-
-      {/* YOUTUBE PLAYER */}
-      {selectedYouTubeSong && (
-
-        <YouTubePlayer
-          song={selectedYouTubeSong}
+    <main className="home-page cinematic-home">
+      <div className="cinematic-background">
+        <video
+          className="cinematic-video active"
+          src={video1}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
         />
 
-      )}
+        <div className="cinematic-overlay" />
+        <div className="cinematic-vignette" />
+      </div>
 
+      <section className="cinematic-hero">
+        <div className="cinematic-hero-content">
+         <div className="cinematic-eyebrow">
+  <span className="live-indicator" />
+  <AudioWaveform size={16} />
+  <span>NEPHIX MUSIC — BEYOND THE ORDINARY</span>
+</div>
+
+          <h1>
+            Music is
+            <br />
+            <span className="cinematic-highlight">
+              another universe.
+            </span>
+          </h1>
+
+          <p className="cinematic-description">
+            Discover sounds beyond boundaries.
+            Explore every genre, every emotion,
+            every world of music.
+          </p>
+
+          <div className="cinematic-actions">
+            <button
+              className="cinematic-primary-button"
+              onClick={() => songs.length > 0 && play(songs[0]._id)}
+              disabled={songs.length === 0}
+            >
+              <Play size={18} fill="currentColor" />
+              Start Listening
+            </button>
+
+            <button
+              className="cinematic-secondary-button"
+              onClick={scrollToGenres}
+            >
+              Explore Music
+              <ArrowDown size={17} />
+            </button>
+          </div>
+
+          <div className="cinematic-hero-footer">
+            <div>
+              <Headphones size={17} />
+              <span>YOUR WORLD. YOUR SOUND.</span>
+            </div>
+
+            <span className="cinematic-scene-number">
+              SCENE 01 / 04
+            </span>
+          </div>
+        </div>
+
+        <div className="cinematic-orbit">
+          <div className="cinematic-orbit-ring" />
+
+          <div className="cinematic-orbit-inner">
+            <Music2 size={42} strokeWidth={1.2} />
+          </div>
+
+          <span className="orbit-label orbit-label-top">
+            FEEL
+          </span>
+
+          <span className="orbit-label orbit-label-bottom">
+            THE SOUND
+          </span>
+        </div>
+
+        <div
+          className="cinematic-discovery-panel"
+          id="music-discovery"
+        >
+          <div className="discovery-panel-heading">
+            <div>
+              <span className="discovery-kicker">
+                <AudioWaveform size={15} />
+                EXPLORE THE SOUND
+              </span>
+
+              <h2>
+                Find your <span>frequency.</span>
+              </h2>
+
+              <p>
+                Different genres. Different worlds.
+                One place to discover them all.
+              </p>
+            </div>
+
+            <span className="discovery-index">
+              01 — 08
+            </span>
+          </div>
+
+          <div className="cinematic-genre-list">
+            {genres.map((genre, index) => (
+              <button
+                key={genre}
+                className={`cinematic-genre-card ${
+                  activeGenre === genre ? "selected" : ""
+                }`}
+                onClick={() => handleGenreClick(genre)}
+              >
+                <span className="genre-card-number">
+                  0{index + 1}
+                </span>
+
+                <span className="genre-card-name">
+                  {genre}
+                </span>
+
+                <span className="genre-card-arrow">
+                  ↗
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {/* YOUTUBE RESULTS */}
+
+          <div className="cinematic-results">
+            {loading && (
+              <div className="cinematic-loading">
+                <LoaderCircle className="spin" size={25} />
+                <span>Finding your frequency...</span>
+              </div>
+            )}
+
+            {error && (
+              <p className="cinematic-error">{error}</p>
+            )}
+
+            {!loading && youtubeSongs.length > 0 && (
+              <>
+               
+<div className="cinematic-results-heading">
+  <div>
+    <h3>{activeGenre}</h3>
+    <span>{youtubeSongs.length} tracks</span>
+  </div>
+
+  <button
+    className="cinematic-next-button"
+    onClick={handleNextTracks}
+    disabled={!nextPageToken || loading}
+  >
+    {loading ? "Loading..." : "Next Tracks →"}
+  </button>
+</div>
+
+                <div className="cinematic-results-grid">
+                  {youtubeSongs.map((song) => (
+                    <button
+                      className="cinematic-result-card"
+                      key={song.videoId}
+                      onClick={() => playYouTube(song)}
+                    >
+                      <div className="cinematic-result-image">
+                        <img
+                          src={song.thumbnail}
+                          alt={song.title}
+                        />
+
+                        <span className="cinematic-result-play">
+                          <Play size={20} fill="currentColor" />
+                        </span>
+                      </div>
+
+                      <div className="cinematic-result-info">
+                        <h4>{song.title}</h4>
+                        <p>{song.channel}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
     </main>
   );
 };
 
 export default Home;
+
