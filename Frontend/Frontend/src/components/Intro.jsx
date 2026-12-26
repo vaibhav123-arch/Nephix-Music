@@ -23,38 +23,58 @@ const Intro = () => {
     if (!video1 || !video2) return;
 
     let cancelled = false;
+    let transitionTimer;
 
-    const playVideo = async (video) => {
-      if (video.readyState < 2) {
-        await new Promise((resolve) => {
-          video.addEventListener("canplay", resolve, { once: true });
-        });
-      }
+    const waitForVideo = (video) =>
+      new Promise((resolve, reject) => {
+        if (video.readyState >= 2) {
+          resolve();
+          return;
+        }
 
-      if (!cancelled) {
-        await video.play();
-      }
-    };
+        const onReady = () => {
+          cleanup();
+          resolve();
+        };
+
+        const onError = () => {
+          cleanup();
+          reject(new Error("Video failed to load"));
+        };
+
+        const cleanup = () => {
+          video.removeEventListener("canplay", onReady);
+          video.removeEventListener("error", onError);
+        };
+
+        video.addEventListener("canplay", onReady, { once: true });
+        video.addEventListener("error", onError, { once: true });
+        video.load();
+      });
 
     const runIntro = async () => {
       try {
         gsap.set(video1, { opacity: 1, scale: 1.08 });
         gsap.set(video2, { opacity: 0, scale: 1.15 });
+
         gsap.set([logoRef.current, buttonRef.current], {
           opacity: 0,
           y: 35,
         });
 
-        await playVideo(video1);
-
+        await waitForVideo(video1);
         if (cancelled) return;
 
-        // Wait until Scene 1 is nearly finished.
-        const waitUntil = Math.max(video1.duration - 1.5, 0);
+        await video1.play();
 
+        // Wait until Scene 1 is nearly finished.
         await new Promise((resolve) => {
           const checkTime = () => {
-            if (cancelled || video1.currentTime >= waitUntil) {
+            if (
+              cancelled ||
+              (Number.isFinite(video1.duration) &&
+                video1.currentTime >= Math.max(video1.duration - 1.5, 0))
+            ) {
               video1.removeEventListener("timeupdate", checkTime);
               resolve();
             }
@@ -66,9 +86,10 @@ const Intro = () => {
 
         if (cancelled) return;
 
-        // Start Scene 2 underneath Scene 1.
-        await playVideo(video2);
+        await waitForVideo(video2);
+        if (cancelled) return;
 
+        await video2.play();
         if (cancelled) return;
 
         gsap.to(video2, {
@@ -82,19 +103,15 @@ const Intro = () => {
           opacity: 0,
           duration: 2.5,
           ease: "power2.inOut",
-          onComplete: () => {
-            video1.pause();
-          },
+          onComplete: () => video1.pause(),
         });
 
-        // Wait for the transition to complete.
         await new Promise((resolve) => {
-          gsap.delayedCall(2.6, resolve);
+          transitionTimer = gsap.delayedCall(2.6, resolve);
         });
 
         if (cancelled) return;
 
-        // Reveal logo.
         gsap.to(logoRef.current, {
           opacity: 1,
           y: 0,
@@ -102,7 +119,6 @@ const Intro = () => {
           ease: "power3.out",
         });
 
-        // Reveal login button.
         gsap.to(buttonRef.current, {
           opacity: 1,
           y: 0,
@@ -112,7 +128,9 @@ const Intro = () => {
           onComplete: () => setIntroComplete(true),
         });
       } catch (error) {
-        console.error("Intro playback error:", error);
+        if (!cancelled) {
+          console.error("Intro playback error:", error);
+        }
       }
     };
 
@@ -120,9 +138,17 @@ const Intro = () => {
 
     return () => {
       cancelled = true;
+      transitionTimer?.kill();
+
       video1.pause();
       video2.pause();
-      gsap.killTweensOf([video1, video2, logoRef.current, buttonRef.current]);
+
+      gsap.killTweensOf([
+        video1,
+        video2,
+        logoRef.current,
+        buttonRef.current,
+      ]);
     };
   }, []);
 

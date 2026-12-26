@@ -28,6 +28,7 @@ const PlayerBar = () => {
 
   const activeSong = currentSong || youtubeSong;
 
+  // Show player only when a song is selected
   useEffect(() => {
     if (!activeSong || !playerRef.current) return;
 
@@ -75,7 +76,6 @@ const PlayerBar = () => {
 
   return (
     <div ref={playerRef} className="player-bar">
-      {/* SONG INFORMATION */}
       <div className="player-song">
         <img
           src={cover}
@@ -90,14 +90,10 @@ const PlayerBar = () => {
           <p className="player-song-title">
             {activeSong.title || "Unknown track"}
           </p>
-
-          <p className="player-song-artist">
-            {artist}
-          </p>
+          <p className="player-song-artist">{artist}</p>
         </div>
       </div>
 
-      {/* CENTER CONTROLS */}
       <div className="player-center">
         <div className="player-controls">
           <button
@@ -109,50 +105,45 @@ const PlayerBar = () => {
           </button>
 
           <button
-  className={`player-play lotus-button ${isPlaying ? "lotus-open" : "lotus-closed"}`}
-  onClick={togglePlayPause}
-  aria-label={isPlaying ? "Pause" : "Play"}
-  title={isPlaying ? "Pause" : "Play"}
->
-  <svg
-    className="lotus-icon"
-    viewBox="0 0 64 64"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-  >
-    {/* Center petal */}
-    <path
-      className="lotus-petal petal-center"
-      d="M32 7 C19 21 23 36 32 43 C41 36 45 21 32 7Z"
-    />
-
-    {/* Left petals */}
-    <path
-      className="lotus-petal petal-left"
-      d="M29 42 C12 40 8 28 12 17 C25 21 31 31 29 42Z"
-    />
-    <path
-      className="lotus-petal petal-left-outer"
-      d="M27 43 C10 48 5 39 5 30 C17 29 25 35 27 43Z"
-    />
-
-    {/* Right petals */}
-    <path
-      className="lotus-petal petal-right"
-      d="M35 42 C52 40 56 28 52 17 C39 21 33 31 35 42Z"
-    />
-    <path
-      className="lotus-petal petal-right-outer"
-      d="M37 43 C54 48 59 39 59 30 C47 29 39 35 37 43Z"
-    />
-
-    {/* Lotus base */}
-    <path
-      className="lotus-base"
-      d="M17 47 Q32 56 47 47"
-    />
-  </svg>
-</button>
+            className={`player-play lotus-button ${
+              isPlaying ? "lotus-open" : "lotus-closed"
+            }`}
+            onClick={togglePlayPause}
+            aria-label={isPlaying ? "Pause" : "Play"}
+            title={isPlaying ? "Pause" : "Play"}
+          >
+            <svg
+              className="lotus-icon"
+              viewBox="0 0 64 64"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                className="lotus-petal petal-center"
+                d="M32 7 C19 21 23 36 32 43 C41 36 45 21 32 7Z"
+              />
+              <path
+                className="lotus-petal petal-left"
+                d="M29 42 C12 40 8 28 12 17 C25 21 31 31 29 42Z"
+              />
+              <path
+                className="lotus-petal petal-left-outer"
+                d="M27 43 C10 48 5 39 5 30 C17 29 25 35 27 43Z"
+              />
+              <path
+                className="lotus-petal petal-right"
+                d="M35 42 C52 40 56 28 52 17 C39 21 33 31 35 42Z"
+              />
+              <path
+                className="lotus-petal petal-right-outer"
+                d="M37 43 C54 48 59 39 59 30 C47 29 39 35 37 43Z"
+              />
+              <path
+                className="lotus-base"
+                d="M17 47 Q32 56 47 47"
+              />
+            </svg>
+          </button>
 
           <button
             onClick={next}
@@ -163,7 +154,6 @@ const PlayerBar = () => {
           </button>
         </div>
 
-        {/* STAR PROGRESS */}
         <div className="player-progress">
           <span className="player-time">
             {formatTime(currentTime)}
@@ -200,7 +190,6 @@ const PlayerBar = () => {
         </div>
       </div>
 
-      {/* VOLUME */}
       <div className="player-volume">
         <button
           className="player-volume-button"
@@ -230,3 +219,4 @@ const PlayerBar = () => {
 };
 
 export default PlayerBar;
+

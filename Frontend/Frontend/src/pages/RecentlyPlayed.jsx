@@ -6,16 +6,17 @@ import {
 } from "../api/history.api";
 
 import SongCard from "../components/SongCard";
-import YouTubePlayer from "../components/YoutubePlayer";
+import { usePlayer } from "../context/usePlayer";
 
 import video2 from "../assets/videos/121799-724719792_small.mp4";
 
-import { Play, Clock3, Sparkles, Trash2 } from "lucide-react";
+import { Play, Clock3, Trash2 } from "lucide-react";
 
 const RecentlyPlayed = () => {
   const [history, setHistory] = useState([]);
-  const [selectedYouTubeSong, setSelectedYouTubeSong] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const { playYouTube } = usePlayer();
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -43,8 +44,6 @@ const RecentlyPlayed = () => {
 
   return (
     <main className="recently-played-page cinematic-page">
-
-      {/* SCENE 02 BACKGROUND */}
       <div className="cinematic-background">
         <video
           className="cinematic-video active"
@@ -60,16 +59,12 @@ const RecentlyPlayed = () => {
         <div className="cinematic-vignette" />
       </div>
 
-      {/* PAGE CONTENT */}
       <div className="cinematic-page-content">
-
-        {/* HERO */}
         <section className="cinematic-page-hero">
           <div className="cinematic-eyebrow">
             <span className="live-indicator" />
-            
             <span className="universe-tag">
-            ✦ YOUR PERSONAL UNIVERSE ✦
+              ✦ YOUR PERSONAL UNIVERSE ✦
             </span>
           </div>
 
@@ -92,21 +87,16 @@ const RecentlyPlayed = () => {
               <span>YOUR LISTENING JOURNEY</span>
             </div>
 
-            <span>
-              {history.length} TRACKS
-            </span>
+            <span>{history.length} TRACKS</span>
           </div>
         </section>
 
-        {/* HISTORY SECTION */}
         <section className="cinematic-history-section">
-
           <div className="cinematic-section-heading">
             <div>
               <span className="cinematic-section-kicker">
                 YOUR SOUNDTRACK
               </span>
-
               <h2>Recently played</h2>
             </div>
 
@@ -141,7 +131,6 @@ const RecentlyPlayed = () => {
           ) : (
             <div className="cinematic-history-grid">
               {history.map((entry) => {
-
                 if (entry.song) {
                   return (
                     <SongCard
@@ -163,9 +152,7 @@ const RecentlyPlayed = () => {
                     <div
                       key={entry._id}
                       className="song-card"
-                      onClick={() =>
-                        setSelectedYouTubeSong(youtubeSong)
-                      }
+                      onClick={() => playYouTube(youtubeSong)}
                     >
                       <img
                         src={entry.youtubeThumbnail}
@@ -183,14 +170,7 @@ const RecentlyPlayed = () => {
             </div>
           )}
         </section>
-
       </div>
-
-      {/* YOUTUBE PLAYER */}
-      {selectedYouTubeSong && (
-        <YouTubePlayer song={selectedYouTubeSong} />
-      )}
-
     </main>
   );
 };

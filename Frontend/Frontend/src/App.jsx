@@ -1,3 +1,4 @@
+
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
@@ -35,11 +36,43 @@ function App() {
       {showAppLayout && <Navbar />}
 
       <Routes>
-        <Route path="/intro" element={<Intro />} />
-        <Route path="/login" element={<Login />} />
-
+        {/* Main entry: Intro for logged-out users, Home for logged-in users */}
         <Route
           path="/"
+          element={
+            user ? (
+              <ProtectedRoute>
+                <Home />
+              </ProtectedRoute>
+            ) : (
+              <Navigate to="/intro" replace />
+            )
+          }
+        />
+
+        {/* Original galaxy intro */}
+        <Route
+          path="/intro"
+          element={
+            user ? <Navigate to="/" replace /> : <Intro />
+          }
+        />
+
+        {/* Login after intro */}
+        <Route
+          path="/login"
+          element={
+            user ? (
+              <Navigate to="/" replace />
+            ) : (
+              <Login />
+            )
+          }
+        />
+
+        {/* Home alias for existing links */}
+        <Route
+          path="/home"
           element={
             <ProtectedRoute>
               <Home />
@@ -83,10 +116,10 @@ function App() {
           }
         />
 
-        <Route path="*" element={<Navigate to="/intro" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
-      {showAppLayout && <PlayerBar />}
+      {showAppLayout && <PlayerBar alwaysVisible />}
 
       {showAppLayout && youtubeSong && (
         <YouTubePlayer song={youtubeSong} />

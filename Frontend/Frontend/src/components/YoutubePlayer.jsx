@@ -8,7 +8,6 @@ const YouTubePlayer = ({ song }) => {
   const intervalRef = useRef(null);
 
   const {
-    isPlaying,
     volume,
     next,
     registerYouTubePlayer,
@@ -22,24 +21,12 @@ const YouTubePlayer = ({ song }) => {
     let cancelled = false;
 
     const createPlayer = () => {
-      if (
-        cancelled ||
-        !window.YT?.Player ||
-        !containerRef.current
-      ) {
-        return;
-      }
-
-      if (playerRef.current) {
-        playerRef.current.destroy();
-        playerRef.current = null;
-      }
+      if (cancelled || !window.YT?.Player || !containerRef.current) return;
 
       const player = new window.YT.Player(containerRef.current, {
         width: "200",
         height: "200",
         videoId: song.videoId,
-
         playerVars: {
           autoplay: 1,
           controls: 0,
@@ -47,7 +34,6 @@ const YouTubePlayer = ({ song }) => {
           modestbranding: 1,
           playsinline: 1,
         },
-
         events: {
           onReady: (event) => {
             if (cancelled) {
@@ -57,14 +43,8 @@ const YouTubePlayer = ({ song }) => {
 
             playerRef.current = event.target;
             registerYouTubePlayer(event.target);
-
             event.target.setVolume(volume * 100);
             event.target.playVideo();
-
-            updateYouTubeProgress(
-              event.target.getCurrentTime() || 0,
-              event.target.getDuration() || 0
-            );
           },
 
           onStateChange: (event) => {
@@ -74,15 +54,10 @@ const YouTubePlayer = ({ song }) => {
 
             if (event.data === states.PLAYING) {
               updateYouTubeState(true);
-            }
-
-            if (event.data === states.PAUSED) {
+            } else if (event.data === states.PAUSED) {
               updateYouTubeState(false);
-            }
-
-            if (event.data === states.ENDED) {
+            } else if (event.data === states.ENDED) {
               updateYouTubeState(false);
-              updateYouTubeProgress(0, event.target.getDuration() || 0);
               next();
             }
           },
@@ -93,24 +68,25 @@ const YouTubePlayer = ({ song }) => {
           },
         },
       });
+
+      playerRef.current = player;
     };
+
+    const handleApiReady = () => createPlayer();
 
     if (window.YT?.Player) {
       createPlayer();
     } else {
-      const existingScript = document.querySelector(
-        'script[src="https://www.youtube.com/iframe_api"]'
-      );
-
-      // Preserve an existing callback if another component registered one.
       const previousCallback = window.onYouTubeIframeAPIReady;
 
       window.onYouTubeIframeAPIReady = () => {
         previousCallback?.();
-        createPlayer();
+        handleApiReady();
       };
 
-      if (!existingScript) {
+      if (!document.querySelector(
+        'script[src="https://www.youtube.com/iframe_api"]'
+      )) {
         const script = document.createElement("script");
         script.src = "https://www.youtube.com/iframe_api";
         script.async = true;
@@ -126,27 +102,21 @@ const YouTubePlayer = ({ song }) => {
         intervalRef.current = null;
       }
 
-      registerYouTubePlayer(null);
-      updateYouTubeState(false);
-      updateYouTubeProgress(0, 0);
-
       if (playerRef.current) {
         playerRef.current.destroy();
         playerRef.current = null;
       }
+
+      registerYouTubePlayer(null);
     };
   }, [song?.videoId]);
 
-  // KEEP YOUTUBE VOLUME IN SYNC
   useEffect(() => {
-    if (playerRef.current?.setVolume) {
-      playerRef.current.setVolume(volume * 100);
-    }
+    playerRef.current?.setVolume?.(volume * 100);
   }, [volume]);
 
-  // UPDATE YOUTUBE PROGRESS
   useEffect(() => {
-    if (!isPlaying || !playerRef.current) return;
+    if (!playerRef.current) return;
 
     intervalRef.current = setInterval(() => {
       const player = playerRef.current;
@@ -160,12 +130,10 @@ const YouTubePlayer = ({ song }) => {
     }, 500);
 
     return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
     };
-  }, [isPlaying, updateYouTubeProgress]);
+  }, [song?.videoId, updateYouTubeProgress]);
 
   if (!song) return null;
 

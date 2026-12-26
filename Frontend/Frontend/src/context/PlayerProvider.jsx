@@ -14,7 +14,7 @@ import {
 } from "../api/song.api";
 
 // TEMPORARY LOCAL MP3 TEST MODE
-const ENABLE_PLAYER_TEST_MODE = true;
+const ENABLE_PLAYER_TEST_MODE = false;
 
 const TEST_PLAYLIST = [
   {
