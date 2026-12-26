@@ -1,20 +1,22 @@
+
 const Song = require("../models/song.model");
 const Album = require("../models/album.model");
 const Artist = require("../models/artist.model");
 
-// ==================== HELPER ====================
+// Escape special regex characters in user search queries
+const escapeRegex = (value) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const buildTextFilter = (field, query) => ({
   [field]: {
-    $regex: query,
+    $regex: escapeRegex(query.trim()),
     $options: "i",
   },
 });
 
-// ==================== SEARCH SONGS ====================
-
+// SEARCH SONGS
 const searchSongs = async ({
-  query,
+  query = "",
   genre,
   artistId,
   albumId,
@@ -23,33 +25,25 @@ const searchSongs = async ({
 }) => {
   const filter = {};
 
-  if (query) {
-    Object.assign(
-      filter,
-      buildTextFilter("title", query)
-    );
+  if (query.trim()) {
+    Object.assign(filter, buildTextFilter("title", query));
   }
 
-  if (genre) {
-    filter.genre = genre;
-  }
+  if (genre) filter.genre = genre;
+  if (artistId) filter.artist = artistId;
+  if (albumId) filter.album = albumId;
 
-  if (artistId) {
-    filter.artist = artistId;
-  }
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
 
-  if (albumId) {
-    filter.album = albumId;
-  }
-
-  const skip = (page - 1) * limit;
+  const skip = (safePage - 1) * safeLimit;
 
   const [results, total] = await Promise.all([
     Song.find(filter)
       .populate("artist", "name")
       .populate("album", "title coverImage")
       .skip(skip)
-      .limit(limit),
+      .limit(safeLimit),
 
     Song.countDocuments(filter),
   ]);
@@ -57,28 +51,25 @@ const searchSongs = async ({
   return {
     results,
     total,
-    page,
-    limit,
+    page: safePage,
+    limit: safeLimit,
   };
 };
 
-// ==================== SEARCH ALBUMS ====================
+// SEARCH ALBUMS
+const searchAlbums = async (query = "") => {
+  if (!query.trim()) return [];
 
-const searchAlbums = async (query) => {
-  return Album.find(
-    buildTextFilter("title", query)
-  ).populate("artist", "name");
+  return Album.find(buildTextFilter("title", query))
+    .populate("artist", "name");
 };
 
-// ==================== SEARCH ARTISTS ====================
+// SEARCH ARTISTS
+const searchArtists = async (query = "") => {
+  if (!query.trim()) return [];
 
-const searchArtists = async (query) => {
-  return Artist.find(
-    buildTextFilter("name", query)
-  );
+  return Artist.find(buildTextFilter("name", query));
 };
-
-// ==================== EXPORTS ====================
 
 module.exports = {
   searchSongs,

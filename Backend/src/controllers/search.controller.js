@@ -1,5 +1,5 @@
-const asyncHandler = require("../utils/AsyncHandler");
 
+const asyncHandler = require("../utils/AsyncHandler");
 const ApiResponse = require("../utils/ApiResponse");
 
 const {
@@ -8,10 +8,11 @@ const {
   searchArtists,
 } = require("../services/search.service");
 
-const { searchYouTubeVideos } = require("../services/youtube.service");
+const {
+  searchYouTubeVideos,
+} = require("../services/youtube.service");
 
-// ==================== SEARCH SONGS ====================
-
+// SEARCH SONGS
 const searchSongsHandler = asyncHandler(async (req, res) => {
   const {
     query = "",
@@ -36,11 +37,9 @@ const searchSongsHandler = asyncHandler(async (req, res) => {
   );
 });
 
-// ==================== SEARCH ALBUMS ====================
-
+// SEARCH ALBUMS
 const searchAlbumsHandler = asyncHandler(async (req, res) => {
   const { query = "" } = req.query;
-
   const albums = await searchAlbums(query);
 
   return res.status(200).json(
@@ -48,11 +47,9 @@ const searchAlbumsHandler = asyncHandler(async (req, res) => {
   );
 });
 
-// ==================== SEARCH ARTISTS ====================
-
+// SEARCH ARTISTS
 const searchArtistsHandler = asyncHandler(async (req, res) => {
   const { query = "" } = req.query;
-
   const artists = await searchArtists(query);
 
   return res.status(200).json(
@@ -60,39 +57,34 @@ const searchArtistsHandler = asyncHandler(async (req, res) => {
   );
 });
 
-// ==================== YOUTUBE SUGGESTIONS ====================
-
+// YOUTUBE SUGGESTIONS
 const searchSuggestionsHandler = asyncHandler(async (req, res) => {
   const { query = "" } = req.query;
 
-  console.log("YOUTUBE SUGGESTION QUERY:", query);
-
   if (!query.trim()) {
     return res.status(200).json(
-      new ApiResponse(200, {
-        songs: [],
-      })
+      new ApiResponse(200, { songs: [] })
     );
   }
 
-  const results = await searchYouTubeVideos(query);
+  const results = await searchYouTubeVideos(query.trim());
 
-  const suggestions = results.slice(0, 5).map((video) => ({
-    videoId: video.id.videoId,
-    title: video.snippet.title,
-    channel: video.snippet.channelTitle,
-    thumbnail: video.snippet.thumbnails?.medium?.url || "",
-  }));
+  const suggestions = (results.items || [])
+    .slice(0, 5)
+    .map((video) => ({
+      videoId: video.id.videoId,
+      title: video.snippet.title,
+      channel: video.snippet.channelTitle,
+      thumbnail:
+        video.snippet.thumbnails?.medium?.url || "",
+    }));
 
   return res.status(200).json(
-    new ApiResponse(200, {
-      songs: suggestions,
-    })
+    new ApiResponse(200, { songs: suggestions })
   );
 });
 
-// ==================== EXPORTS ====================
-
+// EXPORTS
 module.exports = {
   searchSongsHandler,
   searchAlbumsHandler,

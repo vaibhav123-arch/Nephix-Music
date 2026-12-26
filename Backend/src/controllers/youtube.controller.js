@@ -1,9 +1,10 @@
+
 const asyncHandler = require("../utils/AsyncHandler");
 const ApiResponse = require("../utils/ApiResponse");
 const { searchYouTubeVideos } = require("../services/youtube.service");
 
 const searchYouTube = asyncHandler(async (req, res) => {
-  const { query = "" } = req.query;
+  const { query = "", pageToken } = req.query;
 
   if (!query.trim()) {
     return res.status(400).json(
@@ -11,9 +12,9 @@ const searchYouTube = asyncHandler(async (req, res) => {
     );
   }
 
-  const videos = await searchYouTubeVideos(query);
+  const result = await searchYouTubeVideos(query, pageToken);
 
-  const songs = videos.map((video) => ({
+  const songs = result.items.map((video) => ({
     videoId: video.id.videoId,
     title: video.snippet.title,
     channel: video.snippet.channelTitle,
@@ -26,7 +27,10 @@ const searchYouTube = asyncHandler(async (req, res) => {
   return res.status(200).json(
     new ApiResponse(
       200,
-      { songs },
+      {
+        songs,
+        nextPageToken: result.nextPageToken,
+      },
       "YouTube songs fetched successfully"
     )
   );

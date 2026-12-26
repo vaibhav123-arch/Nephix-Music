@@ -2,7 +2,7 @@ const axios = require("axios");
 
 const { youtubeApiKey } = require("../config/env");
 
-const searchYouTubeVideos = async (query) => {
+const searchYouTubeVideos = async (query, pageToken) => {
   const response = await axios.get(
     "https://www.googleapis.com/youtube/v3/search",
     {
@@ -17,11 +17,15 @@ const searchYouTubeVideos = async (query) => {
         regionCode: "IN",
         maxResults: 20,
         order: "relevance",
+        ...(pageToken && { pageToken }),
       },
     }
   );
 
-  return response.data.items;
+  return {
+    items: response.data.items,
+    nextPageToken: response.data.nextPageToken || null,
+  };
 };
 
 module.exports = {

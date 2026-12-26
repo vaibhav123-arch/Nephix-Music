@@ -1,6 +1,7 @@
 const ApiError = require("../utils/ApiError");
 
 const errorMiddleware = (err, req, res, next) => {
+  console.error("ORIGINAL API ERROR:", err);
   let error = err;
   if (!(error instanceof ApiError)) {
     const statusCode = error.statusCode || 500;

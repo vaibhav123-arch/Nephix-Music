@@ -10,9 +10,10 @@ module.exports = {
 
   MAX_PAGE_SIZE: 100,
 
-  COOKIE_OPTIONS: {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-   sameSite: "none",
-  },
+COOKIE_OPTIONS: {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+  path: "/",
+},
 };
